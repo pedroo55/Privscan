@@ -1,0 +1,5 @@
+Download the code and place linPEAS in the same directory as the PrivScan tool. Then, grant execute permissions to both files.
+git clone https://github.com/pedroo55/Privscan.git
+chmod +x privscan.py
+chmod +x linpeas.sh
+python3 privscan.py
