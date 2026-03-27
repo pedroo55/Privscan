@@ -1,0 +1,68 @@
+import subprocess
+import os
+
+# Terminal colors for better readability
+GREEN = '\033[0;32m'
+RED = '\033[0;31m'
+BLUE = '\033[0;34m'
+NC = '\033[0m' # No Color
+
+def run_nmap(target, options):
+    print(f"\n{BLUE}[*] Starting Nmap scan on: {target}{NC}")
+    print(f"{BLUE}[*] Options: {options}{NC}")
+    
+    # Executing Nmap and saving to a file
+    nmap_command = f"nmap {options} {target} -oN nmap_report.txt"
+    subprocess.run(nmap_command, shell=True)
+    
+    print(f"{GREEN}[+] Nmap scan completed. Results saved to 'nmap_report.txt'{NC}")
+
+def run_linpeas(target_ssh, user, key_path=None):
+    print(f"\n{BLUE}[*] Preparing to run LinPEAS on: {target_ssh}{NC}")
+    
+    ssh_auth = f"-i {key_path}" if key_path else ""
+    ssh_cmd = f"ssh {ssh_auth} {user}@{target_ssh}"
+    
+    # Remote commands to execute LinPEAS properly using Bash
+    # 2>&1 ensures that both errors and output are captured in the report
+    remote_logic = (
+        "cat > /tmp/lp.sh && "
+        "chmod +x /tmp/lp.sh && "
+        "bash /tmp/lp.sh > /tmp/lp_report.txt 2>&1"
+    )
+    
+    # Piping local linpeas.sh to the remote target
+    full_pipeline = f"cat linpeas.sh | {ssh_cmd} '{remote_logic}'"
+    
+    print(f"{BLUE}[*] Executing LinPEAS on target... This may take a few minutes.{NC}")
+    subprocess.run(full_pipeline, shell=True)
+    
+    print(f"{BLUE}[*] Transferring report back to local machine...{NC}")
+    scp_cmd = f"scp {ssh_auth} {user}@{target_ssh}:/tmp/lp_report.txt ./linpeas_full_report.txt"
+    subprocess.run(scp_cmd, shell=True)
+    
+    # Check if the file was successfully transferred
+    if os.path.exists("./linpeas_full_report.txt"):
+        print(f"{GREEN}[V] SUCCESS: 'linpeas_full_report.txt' is ready in your current directory.{NC}")
+    else:
+        print(f"{RED}[X] ERROR: Report transfer failed. Check SSH credentials or target permissions.{NC}")
+
+def main():
+    print(f"{GREEN}=== Automated Recon & PE Tool ==={NC}")
+    
+    target_ip = input("Enter Target IP: ")
+    nmap_flags = input("Enter Nmap options (e.g., -sV -sC -Pn): ")
+    
+    # Step 1: Network Reconnaissance
+    run_nmap(target_ip, nmap_flags)
+    
+    # Step 2: Privilege Escalation Check (Optional)
+    run_pe = input(f"\nDo you want to run LinPEAS via SSH? (y/n): ")
+    if run_pe.lower() == 'y':
+        username = input("SSH Username: ")
+        key_file = input("Path to SSH Private Key (leave empty for password): ")
+        
+        run_linpeas(target_ip, username, key_file if key_file else None)
+
+if __name__ == "__main__":
+    main()
